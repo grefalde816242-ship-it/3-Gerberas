@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3 Gerberas Drawing Closer - 4K Canvas Art</title>
+  <style>
+    :root {
+      --bg1: #fdf6f0;
+      --bg2: #fde6d5;
+      --bg3: #f7c8a2;
+      --text: #3a2b24;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at top, var(--bg1), var(--bg2) 55%, var(--bg3));
+      font-family: Arial, Helvetica, sans-serif;
+    }
+
+    canvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+    }
+
+    .hud {
+      position: fixed;
+      left: 24px;
+      bottom: 24px;
+      padding: 12px 16px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.18);
+      backdrop-filter: blur(8px);
+      color: var(--text);
+      font-size: 14px;
+      letter-spacing: 0.3px;
+      user-select: none;
+      border: 1px solid rgba(255,255,255,0.35);
+      box-shadow: 0 10px 30px rgba(0,0,0,0.08);
+    }
+  </style>
+</head>
+<body>
+  <canvas id="art"></canvas>
+  <div class="hud">3 Gerberas • 4K UHD Canvas • Animated</div>
+
+  <script>
+    (() => {
+      const canvas = document.getElementById("art");
+      const ctx = canvas.getContext("2d");
+
+      const INTERNAL_WIDTH = 3840;
+      const INTERNAL_HEIGHT = 2160;
+
+      let DPR = Math.max(1, Math.min(window.devicePixelRatio || 1, 2));
+      let time = 0;
+      let width = INTERNAL_WIDTH;
+      let height = INTERNAL_HEIGHT;
+
+      function resize() {
+        const vw = window.innerWidth;
+        const vh = window.innerHeight;
+
+        // Keep internal drawing 4K quality, scaled to viewport
+        width = INTERNAL_WIDTH;
+        height = INTERNAL_HEIGHT;
+
+        canvas.width = Math.floor(width * DPR);
+        canvas.height = Math.floor(height * DPR);
+        ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+
+        canvas.style.width = vw + "px";
+        canvas.style.height = vh + "px";
+      }
+
+      function lerp(a, b, t) {
+        return a + (b - a) * t;
+      }
+
+      function easeInOutSine(t) {
+        return -(Math.cos(Math.PI * t) - 1) / 2;
+      }
+
+      function clamp(v, min, max) {
+        return Math.max(min, Math.min(max, v));
+      }
+
+      function map(value, inMin, inMax, outMin, outMax) {
+        const t = (value - inMin) / (inMax - inMin);
+        return outMin + (outMax - outMin) * t;
+      }
+
+      function drawBackground(t) {
+        const g = ctx.createLinearGradient(0, 0, 0, height);
+        g.addColorStop(0, "#fff8f3");
+        g.addColorStop(0.45, "#ffe7d3");
+        g.addColorStop(1, "#f6b98e");
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, width, height);
+
+        // Soft light bloom
+        for (let i = 0; i < 5; i++) {
+          const x = width * (0.18 + i * 0.16) + Math.sin(t * 0.3 + i) * 40;
+          const y = height * (0.18 + (i % 2) * 0.08);
+          const r = 280 + i * 60;
+          const rg = ctx.createRadialGradient(x, y, 0, x, y, r);
+          rg.addColorStop(0, `rgba(255,255,255,${0.18 - i * 0.02})`);
+          rg.addColorStop(1, "rgba(255,255,255,0)");
+          ctx.fillStyle = rg;
+          ctx.beginPath();
+          ctx.arc(x, y, r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Ground blur / lower depth
+        const ground = ctx.createLinearGradient(0, height * 0.68, 0, height);
+        ground.addColorStop(0, "rgba(178, 120, 72, 0)");
+        ground.addColorStop(1, "rgba(133, 78, 42, 0.18)");
+        ctx.fillStyle = ground;
+        ctx.fillRect(0, height * 0.64, width, height * 0.36);
+
+        // Floating dust / bokeh
+        for (let i = 0; i < 50; i++) {
+          const px = (i * 97.73 + Math.sin(t * 0.15 + i * 3.1) * 120 + 400) % width;
+          const py = (i * 59.17 + Math.cos(t * 0.12 + i * 2.4) * 90 + 250) % height;
+          const pr = 2 + (i % 5) * 1.5;
+          ctx.beginPath();
+          ctx.arc(px, py, pr, 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(255,255,255,${0.04 + (i % 4) * 0.015})`;
+          ctx.fill();
+        }
+      }
+
+      function drawStem(x, y, length, curve, sway, thickness, hueShift = 0) {
+        ctx.save();
+        ctx.lineCap = "round";
+
+        const grad = ctx.createLinearGradient(x, y, x, y + length);
+        grad.addColorStop(0, `hsl(${115 + hueShift}, 50%, 36%)`);
+        grad.addColorStop(1, `hsl(${102 + hueShift}, 40%, 24%)`);
+
+        ctx.strokeStyle = grad;
+        ctx.lineWidth = thickness;
+
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.bezierCurveTo(
+          x + curve * 0.3 + sway,
+          y + length * 0.25,
+          x - curve * 0.8 - sway,
+          y + length * 0.65,
+          x + curve * 0.15,
+          y + length
+        );
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function drawLeaf(x, y, angle, size, colorA, colorB) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(angle);
+
+        const grad = ctx.createLinearGradient(0, -size * 0.2, 0, size);
+        grad.addColorStop(0, colorA);
+        grad.addColorStop(1, colorB);
+
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.quadraticCurveTo(size * 0.85, -size * 0.4, size * 1.2, size * 0.25);
+        ctx.quadraticCurveTo(size * 0.95, size * 0.95, 0, size * 1.15);
+        ctx.quadraticCurveTo(size * 0.25, size * 0.55, 0, 0);
+        ctx.fill();
+
+        ctx.strokeStyle = "rgba(255,255,255,0.18)";
+        ctx.lineWidth = Math.max(1.5, size * 0.035);
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.quadraticCurveTo(size * 0.55, size * 0.45, 0, size * 1.1);
+        ctx.stroke();
+
+        ctx.restore();
+      }
+
+      function drawPetal(radius, length, widthFactor, colorInner, colorOuter, alpha = 1) {
+        const g = ctx.createLinearGradient(0, -radius, 0, -radius - length);
+        g.addColorStop(0, colorInner);
+        g.addColorStop(0.55, colorOuter);
+        g.addColorStop(1, "rgba(255,255,255,0.92)");
+
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = g;
+
+        ctx.beginPath();
+        ctx.moveTo(0, -radius * 0.1);
+        ctx.bezierCurveTo(
+          length * widthFactor * 0.8,
+          -length * 0.28,
+          length * widthFactor * 0.45,
+          -length * 0.85,
+          0,
+          -length
+        );
+        ctx.bezierCurveTo(
+          -length * widthFactor * 0.45,
+          -length * 0.85,
+          -length * widthFactor * 0.8,
+          -length * 0.28,
+          0,
+          -radius * 0.1
+        );
+        ctx.fill();
+        ctx.globalAlpha = 1;
+      }
+
+      function drawFlowerCenter(radius, t) {
+        ctx.save();
+
+        // Outer disc
+        const outer = ctx.createRadialGradient(0, 0, radius * 0.15, 0, 0, radius);
+        outer.addColorStop(0, "#5b2f14");
+        outer.addColorStop(0.45, "#43200f");
+        outer.addColorStop(1, "#1f1008");
+        ctx.fillStyle = outer;
+        ctx.beginPath();
+        ctx.arc(0, 0, radius, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Seed texture
+        const dotCount = 220;
+        for (let i = 0; i < dotCount; i++) {
+          const a = i * 2.399963229728653; // golden angle
+          const rr = radius * Math.sqrt(i / dotCount) * 0.96;
+          const x = Math.cos(a + t * 0.03) * rr;
+          const y = Math.sin(a + t * 0.03) * rr;
+          const d = 1.2 + (i % 5) * 0.55;
+
+          const hue = 32 + (i % 7) * 2;
+          const light = 36 + (i % 9);
+          ctx.fillStyle = `hsl(${hue}, 70%, ${light}%)`;
+          ctx.beginPath();
+          ctx.arc(x, y, d, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Highlight
+        const shine = ctx.createRadialGradient(-radius * 0.3, -radius * 0.35, 0, 0, 0, radius * 0.8);
+        shine.addColorStop(0, "rgba(255,255,255,0.22)");
+        shine.addColorStop(1, "rgba(255,255,255,0)");
+        ctx.fillStyle = shine;
+        ctx.beginPath();
+        ctx.arc(0, 0, radius, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+      }
+
+      function drawGerbera({
+        x,
+        y,
+        scale,
+        petalCount,
+        innerPetalCount,
+        petalColorA,
+        petalColorB,
+        stemCurve,
+        stemLength,
+        sway,
+        rotation,
+        bloom,
+        hueShift = 0,
+        phase = 0
+      }, t) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(rotation);
+
+        // Stem
+        drawStem(0, 0, stemLength, stemCurve, sway, 12 * scale, hueShift);
+
+        // Leaves
+        drawLeaf(
+          -20 * scale,
+          stemLength * 0.48,
+          -1.75 + Math.sin(t * 1.4 + phase) * 0.1,
+          95 * scale,
+          `hsl(${112 + hueShift}, 46%, 38%)`,
+          `hsl(${96 + hueShift}, 40%, 27%)`
+        );
+
+        drawLeaf(
+          8 * scale,
+          stemLength * 0.66,
+          1.05 + Math.cos(t * 1.2 + phase) * 0.08,
+          82 * scale,
+          `hsl(${110 + hueShift}, 48%, 40%)`,
+          `hsl(${95 + hueShift}, 38%, 26%)`
+        );
+
+        // Flower head position
+        ctx.translate(0, 0);
+        ctx.save();
+        ctx.translate(0, 0);
+
+        const blossomY = 0;
+        ctx.translate(0, blossomY);
+
+        const pulse = 1 + Math.sin(t * 1.3 + phase) * 0.01;
+        ctx.scale(pulse, pulse);
+
+        const headRadius = 58 * scale * bloom;
+        const outerLength = 185 * scale * bloom;
+        const innerLength = 130 * scale * bloom;
+
+        // Shadow behind petals
+        ctx.save();
+        ctx.filter = "blur(16px)";
+        ctx.fillStyle = "rgba(70, 25, 10, 0.14)";
+        ctx.beginPath();
+        ctx.ellipse(0, 24 * scale, 180 * scale, 70 * scale, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        // Outer petals
+        for (let i = 0; i < petalCount; i++) {
+          const a = (Math.PI * 2 * i) / petalCount + Math.sin(t * 0.7 + i * 0.9 + phase) * 0.012;
+          ctx.save();
+          ctx.rotate(a);
+
+          const lenMod = 0.92 + (i % 5) * 0.025 + Math.sin(t * 1.1 + i + phase) * 0.01;
+          drawPetal(
+            headRadius,
+            outerLength * lenMod,
+            0.22,
+            petalColorA,
+            petalColorB,
+            0.98
+          );
+          ctx.restore();
+        }
+
+        // Middle petals
+        for (let i = 0; i < innerPetalCount; i++) {
+          const a = (Math.PI * 2 * i) / innerPetalCount + 0.1;
+          ctx.save();
+          ctx.rotate(a);
+          const lenMod = 0.9 + (i % 4) * 0.035;
+          drawPetal(
+            headRadius * 0.92,
+            innerLength * lenMod,
+            0.20,
+            petalColorA,
+            petalColorB,
+            0.92
+          );
+          ctx.restore();
+        }
+
+        drawFlowerCenter(headRadius, t);
+        ctx.restore();
+        ctx.restore();
+      }
+
+      function drawVignette() {
+        const vg = ctx.createRadialGradient(
+          width / 2,
+          height / 2,
+          Math.min(width, height) * 0.25,
+          width / 2,
+          height / 2,
+          Math.max(width, height) * 0.7
+        );
+        vg.addColorStop(0, "rgba(0,0,0,0)");
+        vg.addColorStop(1, "rgba(60,20,0,0.18)");
+        ctx.fillStyle = vg;
+        ctx.fillRect(0, 0, width, height);
+      }
+
+      function render(ts) {
+        time = ts * 0.001;
+
+        ctx.clearRect(0, 0, width, height);
+        drawBackground(time);
+
+        const cycle = (Math.sin(time * 0.5) + 1) * 0.5;
+        const approach = easeInOutSine(cycle);
+
+        // Starting spread positions -> closer composition
+        const leftX = lerp(width * 0.22, width * 0.39, approach);
+        const centerX = lerp(width * 0.50, width * 0.50, approach);
+        const rightX = lerp(width * 0.78, width * 0.61, approach);
+
+        const baseY = height * 0.47;
+
+        // Back flower
+        drawGerbera({
+          x: centerX,
+          y: baseY - 40,
+          scale: 1.08,
+          petalCount: 38,
+          innerPetalCount: 28,
+          petalColorA: "#ff8a3d",
+          petalColorB: "#ffb56c",
+          stemCurve: -30,
+          stemLength: 720,
+          sway: Math.sin(time * 1.1) * 12,
+          rotation: Math.sin(time * 0.7) * 0.03,
+          bloom: 1.0,
+          hueShift: -2,
+          phase: 0
+        }, time);
+
+        // Left flower
+        drawGerbera({
+          x: leftX,
+          y: baseY + 50,
+          scale: 0.95,
+          petalCount: 36,
+          innerPetalCount: 26,
+          petalColorA: "#ff6f61",
+          petalColorB: "#ff9d8e",
+          stemCurve: -90,
+          stemLength: 770,
+          sway: Math.sin(time * 1.35 + 1.2) * 14,
+          rotation: -0.18 + Math.sin(time * 0.95 + 1.4) * 0.04,
+          bloom: 0.97,
+          hueShift: 4,
+          phase: 1.8
+        }, time);
+
+        // Right flower
+        drawGerbera({
+          x: rightX,
+          y: baseY + 40,
+          scale: 0.98,
+          petalCount: 36,
+          innerPetalCount: 26,
+          petalColorA: "#f4511e",
+          petalColorB: "#ff914d",
+          stemCurve: 95,
+          stemLength: 785,
+          sway: Math.cos(time * 1.2 + 2.1) * 13,
+          rotation: 0.18 + Math.cos(time * 0.9 + 0.8) * 0.04,
+          bloom: 0.98,
+          hueShift: -5,
+          phase: 3.1
+        }, time);
+
+        // Soft center glow when closer
+        const glowStrength = map(approach, 0, 1, 0.06, 0.16);
+        const glow = ctx.createRadialGradient(width / 2, height * 0.38, 0, width / 2, height * 0.38, 550);
+        glow.addColorStop(0, `rgba(255,245,220,${glowStrength})`);
+        glow.addColorStop(1, "rgba(255,245,220,0)");
+        ctx.fillStyle = glow;
+        ctx.fillRect(0, 0, width, height);
+
+        drawVignette();
+
+        requestAnimationFrame(render);
+      }
+
+      window.addEventListener("resize", resize);
+      resize();
+      requestAnimationFrame(render);
+    })();
+  </script>
+</body>
+</html>
